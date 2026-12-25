@@ -7,7 +7,7 @@ services:
     labels:
       # Unraid-Docker-Ansicht: WebUI-Knopf auf der Kachel + eigenes Icon
       net.unraid.docker.webui: "http://[IP]:[PORT:8087]/"
-      net.unraid.docker.icon: "https://raw.githubusercontent.com/schwaxi/tanita/main/icon.svg"
+      net.unraid.docker.icon: "https://raw.githubusercontent.com/schwaxi/tanita/main/icon.png"
     ports:
       - "8087:8000"
     volumes:
