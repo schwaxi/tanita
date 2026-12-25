@@ -9,7 +9,8 @@ Dashboard für Messwerte der Tanita BC-601. Die `DATA*.CSV`-Dateien von der SD-K
 | `app.py` | FastAPI-Backend: Import, Ausreißerprüfung, Garmin-Upload, API, Auslieferung des Frontends |
 | `index.html` | Weboberfläche (ECharts-Diagramme, Prüfliste, Personenverwaltung) |
 | `Dockerfile` | Python-3.12-Image, lädt ECharts beim Build |
-| `docker-compose.yml` | Unraid-Compose, Port `8087:8000`, Volume `/data` |
+| `docker-compose.yml` | Unraid-Compose, Port `8087:8000`, Volume `/data`, Unraid-Labels für WebUI-Knopf und Icon |
+| `icon.svg` | Container-Icon für die Unraid-Docker-Seite |
 
 ## Oberfläche
 
@@ -31,6 +32,8 @@ docker compose up -d --build
 ```
 
 Danach ist das Dashboard unter `http://<unraid-ip>:8087` erreichbar. Die Datenbank liegt unter `/mnt/user/appdata/tanita/data/tanita.db`.
+
+Auf der Unraid-Docker-Seite bekommt die Kachel über die Labels `net.unraid.docker.webui` und `net.unraid.docker.icon` einen **WebUI**-Knopf und das Icon `icon.svg`. Labels werden nur beim Erstellen des Containers gesetzt: nach Änderungen `docker compose up -d` ausführen (der Container wird neu erstellt), dann die Docker-Seite neu laden.
 
 ## Garmin Connect
 
