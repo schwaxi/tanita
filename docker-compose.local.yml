@@ -1,0 +1,7 @@
+# Lokale Arbeitskopie: baut aus dem ausgecheckten Quellcode statt von GitHub.
+# Verwendung: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  tanita:
+    build:
+      context: .
+      dockerfile: Dockerfile

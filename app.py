@@ -1,4 +1,4 @@
-import json, re, sqlite3
+import json, os, re, sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from statistics import median
@@ -7,7 +7,8 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-DB = "/data/tanita.db"
+DB = os.environ.get("TANITA_DB", "/data/tanita.db")
+os.makedirs(os.path.dirname(DB) or ".", exist_ok=True)
 app = FastAPI()
 
 

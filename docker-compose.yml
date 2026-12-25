@@ -1,8 +1,7 @@
 services:
   tanita:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: https://github.com/schwaxi/tanita.git#main
     container_name: tanita
     restart: unless-stopped
     ports:
