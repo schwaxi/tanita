@@ -1,0 +1,19 @@
+services:
+  tanita:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tanita
+    restart: unless-stopped
+    ports:
+      - "8087:8000"
+    volumes:
+      - /mnt/user/appdata/tanita/data:/data
+    environment:
+      - TZ=Europe/Berlin
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

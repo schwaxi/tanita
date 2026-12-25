@@ -1,0 +1,4 @@
+# Tanita BC-601 Abhängigkeiten
+fastapi>=0.100.0
+uvicorn[standard]>=0.23.0
+python-multipart>=0.0.6
