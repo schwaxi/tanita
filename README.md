@@ -17,7 +17,7 @@ Die Gestaltung ist an [openScale](https://github.com/oliexdev/openScale) angeleh
 
 - **Personen-Tabs** oben wechseln zwischen den Speicherplätzen.
 - **Aktuell**: letzte bestätigte Messung groß mit Gewicht und Änderung zur vorherigen Messung, darunter Kacheln für BMI, Körperfett, Wasser, Muskel-/Knochenmasse, Viszeralfett und Stoffwechselalter mit Delta-Pfeilen.
-- **Verlauf**: farbige Metrik-Kreise mit Beschriftung schalten das Diagramm um (Gewicht, BMI, Körperfett, Wasser, Muskelmasse, Knochenmasse, Viszeralfett, Stoffwechselalter sowie Fett/Muskeln je Segment); Zoomen und Ziehen direkt im Chart.
+- **Verlauf**: farbige Metrik-Kreise mit Beschriftung schalten das Diagramm um (Gewicht, BMI, Körperfett, Wasser, Muskelmasse, Knochenmasse, Viszeralfett, Stoffwechselalter sowie Fett/Muskeln je Segment); bei den Segment-Metriken erscheinen darunter Schalter für Arm re./li., Bein re./li. und Rumpf, um einzelne Linien ein- oder auszublenden. Zoomen und Ziehen direkt im Chart.
 - **Prüfliste**: erscheint nur, wenn Ausreißer zu prüfen sind (Bestätigen, Verwerfen, anderer Person zuordnen).
 - **Letzte Messungen**: Tabelle mit Status-Pills (bestätigt / zu prüfen / verworfen) und Garmin-Upload-Button.
 - **Einstellungen**: CSV-Import und Personenverwaltung (Name, Abweichungsgrenze).

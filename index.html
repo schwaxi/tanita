@@ -68,6 +68,13 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .chip.active .chip-ic{background:var(--c);color:#14121d;border-color:rgba(255,255,255,.28)}
 .chip-lb{font-size:11px;line-height:1.15;text-align:center}
 .chip.active .chip-lb{color:var(--text);font-weight:600}
+.subchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 12px}
+.subchip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12.5px;background:var(--surface2);border:1px solid var(--line);color:var(--text)}
+.subchip:hover{background:var(--surface3)}
+.subchip .sd{width:9px;height:9px;border-radius:50%;background:var(--c);flex:0 0 auto}
+.subchip.off{color:var(--muted)}
+.subchip.off .sd{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+.subchip.reset{color:var(--muted);border-style:dashed}
 .chart{height:380px}
 .review{display:grid;gap:10px}
 .ritem{background:var(--surface2);border-radius:14px;padding:12px 14px}
@@ -127,6 +134,7 @@ td button{font-size:12px;padding:5px 10px}
   <section class="card">
     <div class="cardhead"><h2>Verlauf</h2><span class="muted" id="metricName"></span></div>
     <div class="chips" id="chips"></div>
+    <div class="subchips" id="subchips" hidden></div>
     <div id="chart" class="chart"></div>
   </section>
 
@@ -207,6 +215,7 @@ let S = {users: [], measurements: []};
 let G = {status: "logged_out", message: "", user: "", slot: 1};
 let slot = null;
 let metricKey = "weight";
+const hiddenSeg = {};
 const chart = echarts.init($("chart"));
 
 const name = s => esc(S.users.find(u => u.slot === s)?.name ?? "Platz " + s);
@@ -293,14 +302,34 @@ function renderChips() {
     `<button class="chip ${c.key === metricKey ? "active" : ""}" style="--c:${c.color}" title="${esc(c.label)}" aria-label="${esc(c.label)}" onclick="setMetric('${c.key}')"><span class="chip-ic">${icon(c.icon)}</span><span class="chip-lb">${esc(c.short)}</span></button>`).join("");
   const cur = CHART.find(c => c.key === metricKey) || CHART[0];
   $("metricName").textContent = cur.label + (cur.unit ? " · " + cur.unit : "");
+  renderSubchips();
 }
 function setMetric(k) { metricKey = k; renderChips(); draw(); }
+
+function renderSubchips() {
+  const c = CHART.find(x => x.key === metricKey) || CHART[0];
+  const box = $("subchips");
+  if (!c.series) { box.hidden = true; box.innerHTML = ""; return; }
+  const h = hiddenSeg[c.key] || new Set();
+  box.hidden = false;
+  box.innerHTML = c.series.map(s =>
+    `<button class="subchip ${h.has(s.name) ? "off" : ""}" style="--c:${s.color}" title="${esc(s.name)} ein-/ausblenden" onclick="toggleSeg('${c.key}','${esc(s.name)}')"><span class="sd"></span>${esc(s.name)}</button>`).join("")
+    + (h.size ? `<button class="subchip reset" onclick="resetSeg('${c.key}')">alle anzeigen</button>` : "");
+}
+function toggleSeg(metric, name) {
+  const h = hiddenSeg[metric] || (hiddenSeg[metric] = new Set());
+  if (h.has(name)) h.delete(name); else h.add(name);
+  renderSubchips(); draw();
+}
+function resetSeg(metric) { hiddenSeg[metric] = new Set(); renderSubchips(); draw(); }
 
 function draw() {
   const c = CHART.find(x => x.key === metricKey) || CHART[0];
   const ok = S.measurements.filter(m => m.slot === slot && m.status === "ok");
   const multi = !!c.series;
-  const defs = multi ? c.series : [{name: c.label, color: c.color, get: c.get}];
+  const allDefs = multi ? c.series : [{name: c.label, color: c.color, get: c.get}];
+  const hidden = multi ? (hiddenSeg[c.key] || new Set()) : new Set();
+  const defs = allDefs.filter(d => !hidden.has(d.name));
   const unit = c.unit ? " " + c.unit : "";
   chart.setOption({
     backgroundColor: "transparent",
@@ -335,7 +364,7 @@ function draw() {
       emphasis: {focus: "series"},
       data: ok.map(m => [m.ts.replace(" ", "T"), d.get(m)]).filter(p => p[1] !== null && p[1] !== undefined && p[1] !== "")
     })),
-    graphic: ok.length === 0 ? [{type: "text", left: "center", top: "middle", style: {text: "Keine bestätigten Messungen", fill: "#98a0ad", fontSize: 14}}] : []
+    graphic: (ok.length === 0 || defs.length === 0) ? [{type: "text", left: "center", top: "middle", style: {text: ok.length === 0 ? "Keine bestätigten Messungen" : "Alle Segmente ausgeblendet", fill: "#98a0ad", fontSize: 14}}] : []
   }, true);
 }
 
