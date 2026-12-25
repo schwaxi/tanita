@@ -236,15 +236,22 @@ def body_composition(row):
         v = d.get(key)
         return float(v) if isinstance(v, (int, float)) else None
 
+    # Garmins Spalte "Skelettmuskelmasse" meint die Skelettmuskulatur (v. a. Arme und Beine).
+    # Tanitas mW ist die gesamte Muskelmasse inklusive Rumpf/Organen und wäre dort zu hoch.
+    # Daher die Summe der Gliedmaßen-Segmente senden (mr/ml/mR/mL), die auf dem Niveau der
+    # Garmin-Index-Waage liegt (z. B. 31,1 kg statt 32,3 kg).
+    limbs = [num("mr"), num("ml"), num("mR"), num("mL")]
+    skeletal = round(sum(limbs), 1) if all(v is not None for v in limbs) else None
+
     values = {
         "weight": row["weight"],
         "percent_fat": num("FW"),
         "percent_hydration": num("ww"),
-        "muscle_mass": num("mW"),
+        "muscle_mass": skeletal,
         "bone_mass": num("bW"),
         "visceral_fat_rating": num("IF"),
-        # metabolic_age (rA) wird bewusst nicht gesendet: Garmin übernimmt das FIT-Feld,
-        # zeigt es aber als absurd große Zahl an (27 Jahre -> 852037002000 Jahre).
+        # metabolic_age (rA) wird bewusst nicht gesendet: Garmin rechnet das FIT-Feld in
+        # Millisekunden um und zeigt es roh an (27 Jahre -> 852037002000 Jahre).
         "bmi": num("MI"),
     }
     return {k: v for k, v in values.items() if v is not None}

@@ -58,12 +58,14 @@ Feldzuordnung Tanita → Garmin (`add_body_composition`):
 | `Wk` | `weight` |
 | `FW` | `percent_fat` |
 | `ww` | `percent_hydration` |
-| `mW` | `muscle_mass` |
+| `mr` + `ml` + `mR` + `mL` (Arme + Beine) | `muscle_mass` (Garmin: Skelettmuskelmasse) |
 | `bW` | `bone_mass` |
 | `IF` | `visceral_fat_rating` |
 | `MI` | `bmi` |
 
-`rA` (Stoffwechselalter) wird **nicht** übertragen: Garmin übernimmt das FIT-Feld `metabolic_age` zwar, zeigt es aber als absurd große Zahl an (aus 27 Jahren wird z. B. „852037002000 Jahre“).
+`rA` (Stoffwechselalter) wird **nicht** übertragen: Garmin rechnet das FIT-Feld `metabolic_age` in Millisekunden um und zeigt es roh an (aus 27 Jahren wird „852037002000 Jahre“). Eine Umrechnung für den Upload hilft nicht – das FIT-Feld ist ein uint8 in Jahren (0–255), und Garmin multipliziert jeden Wert mit den Millisekunden eines Jahres.
+
+Bei `muscle_mass` wird nicht Tanitas `mW` (gesamte Muskelmasse inkl. Rumpf/Organen, z. B. 67,1 kg) gesendet, sondern die Summe der Gliedmaßen-Segmente (`mr`+`ml`+`mR`+`mL`, z. B. 31,1 kg). Garmin zeigt dieses Feld als **Skelettmuskelmasse** an; die Garmin-Index-Waage lag für dieselbe Person bei 32,3 kg. Tanitas `mW` ist eine andere Größe und wäre in dieser Spalte irreführend.
 
 Zum Vergleich mit Garmin: Garmin zeigt auf der Körperzusammensetzungs-Seite **Wochendurchschnitte** über alle Wiege-Einträge der Woche – stehen dort noch Einträge einer anderen Waage/App, mischen sich die Werte (`/api/garmin/weights` listet die Einträge taggenau).
 
