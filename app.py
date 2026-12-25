@@ -1,5 +1,5 @@
-import json, os, re, sqlite3
-from contextlib import contextmanager
+import json, os, re, sqlite3, threading
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 from statistics import median
 
@@ -9,7 +9,8 @@ from pydantic import BaseModel
 
 DB = os.environ.get("TANITA_DB", "/data/tanita.db")
 os.makedirs(os.path.dirname(DB) or ".", exist_ok=True)
-app = FastAPI()
+GARMIN_TOKENS = os.environ.get("GARMINTOKENS", "/garmin-tokens")
+GARMIN_SLOT = int(os.environ.get("GARMIN_SLOT", "1"))
 
 
 @contextmanager
@@ -30,6 +31,61 @@ with db() as c:
         weight REAL, data TEXT, status TEXT, reason TEXT, suggest INTEGER,
         UNIQUE(src, ts, weight));
     """)
+    if "garmin" not in {r["name"] for r in c.execute("PRAGMA table_info(m)")}:
+        c.execute("ALTER TABLE m ADD COLUMN garmin TEXT")
+
+
+# ---------------------------------------------------------------- Garmin Connect
+# Benutzt die Tokens vom garmin-renamer (Verzeichnis GARMINTOKENS, enthält garmin_tokens.json).
+_garmin = {"client": None, "status": "logged_out", "message": "", "user": ""}
+_garmin_lock = threading.RLock()
+
+
+def garmin_connect(force=False):
+    """Mit den gespeicherten Tokens anmelden; einmal angemeldet wird der Client wiederverwendet."""
+    with _garmin_lock:
+        if _garmin["client"] is not None and not force:
+            return _garmin["client"]
+        try:
+            from garminconnect import Garmin
+        except ImportError as e:
+            _garmin.update(status="error", message=f"garminconnect nicht installiert: {e}")
+            raise HTTPException(503, _garmin["message"]) from e
+        if not os.path.exists(os.path.join(GARMIN_TOKENS, "garmin_tokens.json")):
+            _garmin.update(status="logged_out", message=f"Keine Garmin-Tokens in {GARMIN_TOKENS}")
+            raise HTTPException(400, _garmin["message"])
+        try:
+            g = Garmin()
+            g.login(GARMIN_TOKENS)
+        except Exception as e:
+            _garmin.update(status="error", message=f"Garmin-Anmeldung fehlgeschlagen: {e}")
+            raise HTTPException(502, _garmin["message"]) from e
+        user = next((str(v) for v in (getattr(g, "full_name", None), getattr(g, "display_name", None)) if v), "")
+        _garmin.update(client=g, status="ok", message="", user=user)
+        return g
+
+
+def garmin_state():
+    message = _garmin["message"] or ("" if _garmin["status"] == "ok" else "Noch nicht mit Garmin verbunden.")
+    return {"status": _garmin["status"], "message": message, "user": _garmin["user"], "slot": GARMIN_SLOT}
+
+
+def _quiet(fn, *args):
+    try:
+        fn(*args)
+    except HTTPException:
+        pass  # Status/Message hat die Funktion selbst gesetzt
+    except Exception as e:  # noqa: BLE001
+        _garmin.update(status="error", message=str(e))
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    threading.Thread(target=_quiet, args=(garmin_connect,), daemon=True).start()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 def parse(text):
@@ -159,6 +215,61 @@ def change(mid: int, a: Action):
             raise HTTPException(400)
         c.execute("UPDATE m SET status=?, slot=COALESCE(?,slot) WHERE id=?", (a.status, a.slot, mid))
         evaluate(c)
+
+
+@app.get("/api/garmin")
+def garmin_info():
+    return garmin_state()
+
+
+@app.post("/api/garmin/connect")
+def garmin_reconnect():
+    _quiet(garmin_connect, True)
+    return garmin_state()
+
+
+def body_composition(row):
+    """Tanita-Felder (siehe index.html) auf Garmin add_body_composition abbilden."""
+    d = json.loads(row["data"])
+
+    def num(key):
+        v = d.get(key)
+        return float(v) if isinstance(v, (int, float)) else None
+
+    values = {
+        "weight": row["weight"],
+        "percent_fat": num("FW"),
+        "percent_hydration": num("ww"),
+        "muscle_mass": num("mW"),
+        "bone_mass": num("bW"),
+        "visceral_fat_rating": num("IF"),
+        "metabolic_age": num("rA"),
+        "bmi": num("MI"),
+    }
+    return {k: v for k, v in values.items() if v is not None}
+
+
+@app.post("/api/measurements/{mid}/garmin")
+def upload_garmin(mid: int):
+    with db() as c:
+        row = c.execute("SELECT * FROM m WHERE id=?", (mid,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Messung nicht gefunden.")
+    if row["status"] != "ok":
+        raise HTTPException(400, "Nur bestätigte Messungen werden zu Garmin hochgeladen.")
+    if row["slot"] != GARMIN_SLOT:
+        raise HTTPException(400, f"Garmin Connect ist Platz {GARMIN_SLOT} zugeordnet.")
+    if row["garmin"]:
+        raise HTTPException(400, f"Schon hochgeladen ({row['garmin']}).")
+    g = garmin_connect()
+    try:
+        g.add_body_composition(timestamp=row["ts"], **body_composition(row))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"Garmin-Upload fehlgeschlagen: {e}") from e
+    stamp = datetime.now().isoformat(sep=" ", timespec="seconds")
+    with db() as c:
+        c.execute("UPDATE m SET garmin=? WHERE id=?", (stamp, mid))
+    return {"ok": True, "garmin": stamp}
 
 
 @app.get("/")

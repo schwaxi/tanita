@@ -1,12 +1,12 @@
 # Tanita BC-601
 
-Dashboard für Messwerte der Tanita BC-601. Die `DATA*.CSV`-Dateien von der SD-Karte werden per Weboberfläche hochgeladen, in SQLite gespeichert, auf Ausreißer geprüft und als Verlauf dargestellt.
+Dashboard für Messwerte der Tanita BC-601. Die `DATA*.CSV`-Dateien von der SD-Karte werden per Weboberfläche hochgeladen, in SQLite gespeichert, auf Ausreißer geprüft, als Verlauf dargestellt und bestätigte Messungen zu Garmin Connect hochgeladen.
 
 ## Aufbau
 
 | Datei | Zweck |
 |---|---|
-| `app.py` | FastAPI-Backend: Import, Ausreißerprüfung, API, Auslieferung des Frontends |
+| `app.py` | FastAPI-Backend: Import, Ausreißerprüfung, Garmin-Upload, API, Auslieferung des Frontends |
 | `index.html` | Weboberfläche (ECharts-Diagramme, Prüfliste, Personenverwaltung) |
 | `Dockerfile` | Python-3.12-Image, lädt ECharts beim Build |
 | `docker-compose.yml` | Unraid-Compose, Port `8087:8000`, Volume `/data` |
@@ -20,6 +20,36 @@ docker compose up -d --build
 ```
 
 Danach ist das Dashboard unter `http://<unraid-ip>:8087` erreichbar. Die Datenbank liegt unter `/mnt/user/appdata/tanita/data/tanita.db`.
+
+## Garmin Connect
+
+Für den Upload benutzt Tanita dieselbe Anmeldung wie der [garmin-renamer](https://github.com/schwaxi/garmin-renamer). Dessen Token-Verzeichnis wird in den Container gemountet:
+
+```yaml
+- /mnt/user/appdata/garmin-renamer/garmin-tokens:/garmin-tokens
+```
+
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `GARMINTOKENS` | Verzeichnis mit `garmin_tokens.json` | `/garmin-tokens` |
+| `GARMIN_SLOT` | Speicherplatz der Waage, der dem Garmin-Konto gehört | `1` |
+
+Im Dashboard zeigt die Zeile *Garmin Connect* den Anmeldestatus. In der Messliste erscheint bei bestätigten Messungen von Platz `GARMIN_SLOT` der Button **→ Garmin**; nach erfolgreichem Upload steht dort der Zeitpunkt. Ausreißer (`review`) und verworfene Messungen werden nicht hochgeladen.
+
+Feldzuordnung Tanita → Garmin (`add_body_composition`):
+
+| Tanita | Garmin |
+|---|---|
+| `Wk` | `weight` |
+| `FW` | `percent_fat` |
+| `ww` | `percent_hydration` |
+| `mW` | `muscle_mass` |
+| `bW` | `bone_mass` |
+| `IF` | `visceral_fat_rating` |
+| `rA` | `metabolic_age` |
+| `MI` | `bmi` |
+
+Klappt die Anmeldung nicht (abgelaufene Tokens), im garmin-renamer neu einloggen und in Tanita auf **Verbinden** klicken bzw. den Container neu starten.
 
 ## Lokale Entwicklung
 
@@ -53,4 +83,7 @@ Invoke-WebRequest https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js -Ou
 | `GET` | `/api/state` | Personen und Messungen |
 | `PUT` | `/api/users/{slot}` | Name und Abweichungsgrenze einer Person setzen |
 | `POST` | `/api/measurements/{id}` | Messung bestätigen, verwerfen oder einer Person zuordnen |
+| `GET` | `/api/garmin` | Garmin-Anmeldestatus |
+| `POST` | `/api/garmin/connect` | Erneut mit den Tokens anmelden |
+| `POST` | `/api/measurements/{id}/garmin` | Bestätigte Messung zu Garmin Connect hochladen |
 | `GET` | `/` | Weboberfläche |

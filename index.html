@@ -9,6 +9,7 @@
 </style>
 <h1>Tanita</h1>
 <section><b>DATA*.CSV von der SD-Karte wählen:</b> <input type="file" id="files" multiple accept=".csv"> <span id="msg"></span></section>
+<section><b>Garmin Connect:</b> <span id="garmin"></span></section>
 <section><h2>Personen (Name, Grenze in %)</h2><div id="users"></div></section>
 <section><h2>Prüfliste</h2><table id="review"></table></section>
 <section><h2>Verlauf</h2><select id="who"></select> <select id="metric"></select><div id="chart"></div></section>
@@ -37,6 +38,18 @@ const act = (id, status, slot=null) => send(`/api/measurements/${id}`, "POST", {
 const saveUser = slot => send(`/api/users/${slot}`, "PUT", {name:$("n"+slot).value, threshold:+$("t"+slot).value});
 const name = slot => esc(S.users.find(u => u.slot === slot).name);
 const cells = m => `<td>${m.ts}</td><td>${name(m.slot)}</td><td>${m.weight} kg</td><td>${m.data.FW ?? "-"} % Fett</td>`;
+let G = {status:"logged_out", message:"", user:"", slot:1};
+const garminCell = m => m.garmin ? `✓ ${esc(m.garmin)}`
+  : (m.status === "ok" && m.slot === G.slot ? `<button onclick="toGarmin(${m.id})">→ Garmin</button>` : "–");
+async function toGarmin(id) {
+  const r = await fetch(`/api/measurements/${id}/garmin`, {method:"POST"});
+  if (!r.ok) { const j = await r.json().catch(() => null); alert(j?.detail || "Garmin-Upload fehlgeschlagen"); }
+  load();
+}
+async function reconnect() {
+  G = await (await fetch("/api/garmin/connect", {method:"POST"})).json();
+  load();
+}
 
 function draw() {
   const rows = S.measurements.filter(m => m.slot === +$("who").value && m.status === "ok");
@@ -52,6 +65,10 @@ function draw() {
 
 async function load() {
   S = await (await fetch("/api/state")).json();
+  G = await (await fetch("/api/garmin")).json();
+  $("garmin").innerHTML = G.status === "ok"
+    ? `verbunden${G.user ? " als " + esc(G.user) : ""} · Upload für Platz ${G.slot}`
+    : `${esc(G.message || G.status)} <button onclick="reconnect()">Verbinden</button>`;
   const selected = $("who").value;
   $("users").innerHTML = S.users.map(u => `<p>Platz ${u.slot}: <input id="n${u.slot}" value="${esc(u.name)}">
     <input id="t${u.slot}" type="number" step="0.5" value="${u.threshold}" style="width:5em">
@@ -66,7 +83,7 @@ async function load() {
     ${S.users.filter(u => u.slot !== m.slot).map(u =>
       `<option value="${u.slot}">${esc(u.name)}${u.slot === m.suggest ? " (Vorschlag)" : ""}</option>`).join("")}
     </select></td></tr>`).join("") || "<tr><td>Nichts zu prüfen</td></tr>";
-  $("list").innerHTML = S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${m.status}</td><td>
+  $("list").innerHTML = S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${m.status}</td><td>${garminCell(m)}</td><td>
     <button onclick="act(${m.id},'${m.status === "rejected" ? "ok" : "rejected"}')">
     ${m.status === "rejected" ? "Wiederherstellen" : "Verwerfen"}</button></td></tr>`).join("");
   draw();

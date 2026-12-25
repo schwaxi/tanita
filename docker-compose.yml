@@ -8,8 +8,12 @@ services:
       - "8087:8000"
     volumes:
       - /mnt/user/appdata/tanita/data:/data
+      # Tokens vom garmin-renamer (gleiche Anmeldung bei Garmin Connect)
+      - /mnt/user/appdata/garmin-renamer/garmin-tokens:/garmin-tokens
     environment:
       - TZ=Europe/Berlin
+      - GARMINTOKENS=/garmin-tokens
+      - GARMIN_SLOT=1
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
       interval: 30s
