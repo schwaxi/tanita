@@ -50,6 +50,13 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .ov-main small{font-size:18px;font-weight:500;color:var(--muted);margin-left:6px;letter-spacing:0}
 .ov-sub{font-size:13px;color:var(--muted);margin-top:4px}
 .ov-when{font-size:12.5px;color:var(--muted);text-align:right}
+.ov-side{display:flex;flex-direction:column;align-items:flex-end;gap:8px;min-width:0}
+.ov-nav{display:flex;align-items:center;gap:6px;max-width:100%}
+.ov-nav select{max-width:250px;min-width:0;padding:5px 8px;font-size:12.5px;border-radius:10px}
+.ov-arrow{padding:4px 11px;font-size:17px;line-height:1.15;border-radius:10px;color:var(--muted)}
+.ov-arrow:hover:not(:disabled){color:var(--text)}
+button:disabled{opacity:.38;cursor:default}
+button:disabled:hover{background:var(--surface2)}
 .ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:10px}
 .ov-tile{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:14px;padding:10px 14px;min-width:0}
 .ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#14121d;background:var(--c)}
@@ -215,6 +222,7 @@ CHART.forEach(c => {
 let S = {users: [], measurements: []};
 let G = {status: "logged_out", message: "", user: "", slot: 1};
 let slot = null;
+let overviewId = null;
 let metricKey = "weight";
 const hiddenSeg = {};
 const chart = echarts.init($("chart"));
@@ -253,22 +261,39 @@ function renderTabs() {
     `<button class="tab ${u.slot === slot ? "active" : ""}" onclick="setSlot(${u.slot})">${esc(u.name)}</button>`).join("");
 }
 function setSlot(s) {
-  slot = s;
+  slot = s; overviewId = null;
   try { localStorage.setItem("tanita.slot", s); } catch (e) {}
   renderTabs(); renderOverview(); draw();
 }
 
+const confirmedForSlot = () => S.measurements.filter(m => m.slot === slot && m.status === "ok");
+function setOverview(i) {
+  const ok = confirmedForSlot();
+  if (!ok[i]) return;
+  overviewId = ok[i].id; renderOverview();
+}
+function stepOverview(d) {
+  const ok = confirmedForSlot();
+  let i = ok.findIndex(m => m.id === overviewId);
+  if (i < 0) i = ok.length - 1;
+  setOverview(Math.min(ok.length - 1, Math.max(0, i + d)));
+}
+
 function renderOverview() {
-  const ok = S.measurements.filter(m => m.slot === slot && m.status === "ok");
-  const cur = ok[ok.length - 1], prev = ok[ok.length - 2];
+  const ok = confirmedForSlot();
+  let idx = ok.findIndex(m => m.id === overviewId);
+  if (idx < 0) { idx = ok.length - 1; overviewId = null; }
+  const cur = ok[idx], prev = ok[idx - 1];
   if (!cur) {
     $("overview").innerHTML = `<div class="empty">Noch keine bestätigten Messungen${slot ? " für " + name(slot) : ""}.</div>`;
     return;
   }
+  const latest = idx === ok.length - 1;
+  const ref = latest ? "letzten" : "vorherigen";
   const dw = prev ? +(cur.weight - prev.weight).toFixed(1) : null;
   const sub = dw === null ? "erste bestätigte Messung"
-    : dw === 0 ? "unverändert zur letzten Messung"
-    : `${dw > 0 ? "↑ +" : "↓ −"}${num(Math.abs(dw), 1)} kg zur letzten Messung`;
+    : dw === 0 ? `unverändert zur ${ref} Messung`
+    : `${dw > 0 ? "↑ +" : "↓ −"}${num(Math.abs(dw), 1)} kg zur ${ref} Messung`;
   const tiles = CHART.slice(1, 8).map(c => {
     const v = val(cur, c);
     if (v === null || v === undefined) return "";
@@ -287,13 +312,22 @@ function renderOverview() {
       <div class="ov-val">${num(v, c.digits)}<small>${c.unit}</small></div>
     </div>`;
   }).join("");
+  const opts = ok.map((m, i) => `<option value="${i}" ${i === idx ? "selected" : ""}>${fShort(m.ts)} · ${num(m.weight, 1)} kg</option>`).join("");
+  const nav = ok.length > 1 ? `<div class="ov-nav">
+        <button class="ov-arrow" title="Ältere Messung" aria-label="Ältere Messung" onclick="stepOverview(-1)" ${idx === 0 ? "disabled" : ""}>‹</button>
+        <select onchange="setOverview(+this.value)" aria-label="Messung auswählen">${opts}</select>
+        <button class="ov-arrow" title="Neuere Messung" aria-label="Neuere Messung" onclick="stepOverview(1)" ${latest ? "disabled" : ""}>›</button>
+      </div>` : "";
   $("overview").innerHTML = `
     <div class="ov-hero">
       <div>
         <div class="ov-main">${num(cur.weight, 1)}<small>kg</small></div>
         <div class="ov-sub">${sub}</div>
       </div>
-      <div class="ov-when">${fLong(cur.ts)}</div>
+      <div class="ov-side">
+        ${nav}
+        <div class="ov-when">${fLong(cur.ts)}${ok.length > 1 ? ` · ${idx + 1} von ${ok.length}` : ""}</div>
+      </div>
     </div>
     <div class="ov-grid">${tiles}</div>`;
 }
