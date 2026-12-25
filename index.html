@@ -1,1 +1,87 @@
-PLACEHOLDER_HTML
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tanita</title>
+<style>
+ body{font-family:system-ui;max-width:1000px;margin:auto;padding:1em}
+ table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid #ddd;padding:4px;text-align:left}
+ #chart{height:400px} section{margin-bottom:2em}
+</style>
+<h1>Tanita</h1>
+<section><b>DATA*.CSV von der SD-Karte wählen:</b> <input type="file" id="files" multiple accept=".csv"> <span id="msg"></span></section>
+<section><h2>Personen (Name, Grenze in %)</h2><div id="users"></div></section>
+<section><h2>Prüfliste</h2><table id="review"></table></section>
+<section><h2>Verlauf</h2><select id="who"></select> <select id="metric"></select><div id="chart"></div></section>
+<section><h2>Messungen (neueste 50)</h2><table id="list"></table></section>
+<script src="/echarts.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const metrics = {
+ "Gewicht (kg)":{Gewicht:"weight"}, "Körperfett (%)":{Fett:"FW"}, "Muskelmasse (kg)":{Muskeln:"mW"},
+ "Wasser (%)":{Wasser:"ww"}, "Viszeralfett":{Stufe:"IF"}, "Knochenmasse (kg)":{Knochen:"bW"},
+ "BMI":{BMI:"MI"}, "Stoffwechselalter":{Alter:"rA"},
+ "Fett je Segment (%)":{"Arm re.":"Fr","Arm li.":"Fl","Bein re.":"FR","Bein li.":"FL",Rumpf:"FT"},
+ "Muskeln je Segment (kg)":{"Arm re.":"mr","Arm li.":"ml","Bein re.":"mR","Bein li.":"mL",Rumpf:"mT"}
+};
+$("metric").innerHTML = Object.keys(metrics).map(k => `<option>${k}</option>`).join("");
+const chart = echarts.init($("chart"));
+let S;
+
+async function send(url, method, body) {
+  const r = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if (!r.ok) alert("Fehler " + r.status);
+  load();
+}
+const act = (id, status, slot=null) => send(`/api/measurements/${id}`, "POST", {status, slot});
+const saveUser = slot => send(`/api/users/${slot}`, "PUT", {name:$("n"+slot).value, threshold:+$("t"+slot).value});
+const name = slot => esc(S.users.find(u => u.slot === slot).name);
+const cells = m => `<td>${m.ts}</td><td>${name(m.slot)}</td><td>${m.weight} kg</td><td>${m.data.FW ?? "-"} % Fett</td>`;
+
+function draw() {
+  const rows = S.measurements.filter(m => m.slot === +$("who").value && m.status === "ok");
+  chart.setOption({
+    tooltip:{trigger:"axis"}, legend:{}, xAxis:{type:"time"}, yAxis:{scale:true},
+    dataZoom:[{type:"slider"},{type:"inside"}],
+    series: Object.entries(metrics[$("metric").value]).map(([label,key]) => ({
+      name:label, type:"line",
+      data: rows.map(m => [m.ts, key === "weight" ? m.weight : m.data[key]])
+    }))
+  }, true);
+}
+
+async function load() {
+  S = await (await fetch("/api/state")).json();
+  const selected = $("who").value;
+  $("users").innerHTML = S.users.map(u => `<p>Platz ${u.slot}: <input id="n${u.slot}" value="${esc(u.name)}">
+    <input id="t${u.slot}" type="number" step="0.5" value="${u.threshold}" style="width:5em">
+    <button onclick="saveUser(${u.slot})">Speichern</button></p>`).join("");
+  $("who").innerHTML = S.users.map(u => `<option value="${u.slot}">${esc(u.name)}</option>`).join("");
+  if (selected) $("who").value = selected;
+  const review = S.measurements.filter(m => m.status === "review");
+  $("review").innerHTML = review.map(m => `<tr>${cells(m)}<td>${m.reason}</td><td>
+    <button onclick="act(${m.id},'ok')">Bestätigen</button>
+    <button onclick="act(${m.id},'rejected')">Verwerfen</button>
+    <select onchange="act(${m.id},'ok',+this.value)"><option>Zuordnen zu…</option>
+    ${S.users.filter(u => u.slot !== m.slot).map(u =>
+      `<option value="${u.slot}">${esc(u.name)}${u.slot === m.suggest ? " (Vorschlag)" : ""}</option>`).join("")}
+    </select></td></tr>`).join("") || "<tr><td>Nichts zu prüfen</td></tr>";
+  $("list").innerHTML = S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${m.status}</td><td>
+    <button onclick="act(${m.id},'${m.status === "rejected" ? "ok" : "rejected"}')">
+    ${m.status === "rejected" ? "Wiederherstellen" : "Verwerfen"}</button></td></tr>`).join("");
+  draw();
+}
+
+$("files").onchange = async e => {
+  const form = new FormData();
+  [...e.target.files].forEach(f => form.append("files", f));
+  const r = await fetch("/api/import", {method:"POST", body:form});
+  const j = r.ok ? await r.json() : null;
+  $("msg").textContent = j ? `${j.added} neu, ${j.skipped} schon vorhanden` : "Fehler beim Import";
+  e.target.value = "";
+  load();
+};
+$("who").onchange = $("metric").onchange = draw;
+onresize = () => chart.resize();
+load();
+</script>
