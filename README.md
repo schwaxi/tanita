@@ -61,8 +61,11 @@ Feldzuordnung Tanita → Garmin (`add_body_composition`):
 | `mW` | `muscle_mass` |
 | `bW` | `bone_mass` |
 | `IF` | `visceral_fat_rating` |
-| `rA` | `metabolic_age` |
 | `MI` | `bmi` |
+
+`rA` (Stoffwechselalter) wird **nicht** übertragen: Garmin übernimmt das FIT-Feld `metabolic_age` zwar, zeigt es aber als absurd große Zahl an (aus 27 Jahren wird z. B. „852037002000 Jahre“).
+
+Zum Vergleich mit Garmin: Garmin zeigt auf der Körperzusammensetzungs-Seite **Wochendurchschnitte** über alle Wiege-Einträge der Woche – stehen dort noch Einträge einer anderen Waage/App, mischen sich die Werte (`/api/garmin/weights` listet die Einträge taggenau).
 
 Klappt die Anmeldung nicht (abgelaufene Tokens), im garmin-renamer neu einloggen und in Tanita auf **Verbinden** klicken bzw. den Container neu starten.
 

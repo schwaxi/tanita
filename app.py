@@ -243,7 +243,8 @@ def body_composition(row):
         "muscle_mass": num("mW"),
         "bone_mass": num("bW"),
         "visceral_fat_rating": num("IF"),
-        "metabolic_age": num("rA"),
+        # metabolic_age (rA) wird bewusst nicht gesendet: Garmin übernimmt das FIT-Feld,
+        # zeigt es aber als absurd große Zahl an (27 Jahre -> 852037002000 Jahre).
         "bmi": num("MI"),
     }
     return {k: v for k, v in values.items() if v is not None}
