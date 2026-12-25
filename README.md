@@ -39,6 +39,12 @@ Mit Docker lokal (baut aus der Arbeitskopie statt von GitHub):
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 ```
 
+Für die Diagramme muss `echarts.min.js` neben `app.py` liegen. Im Docker-Image wird sie beim Build heruntergeladen; für lokale Tests ohne Docker einmalig:
+
+```powershell
+Invoke-WebRequest https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js -OutFile echarts.min.js
+```
+
 ## API
 
 | Methode | Pfad | Beschreibung |
