@@ -59,11 +59,15 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .ov-delta{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ov-val{font-size:17px;font-weight:600;text-align:right;white-space:nowrap}
 .ov-val small{font-size:11px;font-weight:400;color:var(--muted);margin-left:2px}
-.chips{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
-.chip{width:44px;height:44px;padding:0;flex:0 0 auto;border-radius:50%;border:2px solid transparent;background:var(--surface2);color:#8b93a1;display:flex;align-items:center;justify-content:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px 4px;padding:4px 0 12px}
+.chip{display:flex;flex-direction:column;align-items:center;gap:5px;width:84px;padding:0;background:none;border:none;color:#8b93a1}
+.chip:hover{background:none;color:var(--text)}
+.chip-ic{width:44px;height:44px;border-radius:50%;background:var(--surface2);border:2px solid transparent;display:flex;align-items:center;justify-content:center;transition:.15s}
+.chip:hover .chip-ic{background:var(--surface3)}
 .chip svg{width:21px;height:21px}
-.chip:hover{color:var(--text);background:var(--surface3)}
-.chip.active{background:var(--c);color:#14121d;border-color:rgba(255,255,255,.28)}
+.chip.active .chip-ic{background:var(--c);color:#14121d;border-color:rgba(255,255,255,.28)}
+.chip-lb{font-size:11px;line-height:1.15;text-align:center}
+.chip.active .chip-lb{color:var(--text);font-weight:600}
 .chart{height:380px}
 .review{display:grid;gap:10px}
 .ritem{background:var(--surface2);border-radius:14px;padding:12px 14px}
@@ -177,16 +181,16 @@ const ICONS = {
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
 
 const CHART = [
-  {key: "weight", label: "Gewicht", unit: "kg", digits: 1, color: "#a78bfa", icon: "weight"},
-  {key: "MI", label: "BMI", unit: "", digits: 1, color: "#f4c542", icon: "bmi"},
-  {key: "FW", label: "Körperfett", unit: "%", digits: 1, color: "#f0645a", icon: "fat"},
-  {key: "ww", label: "Wasser", unit: "%", digits: 1, color: "#4fb3e8", icon: "water"},
-  {key: "mW", label: "Muskelmasse", unit: "kg", digits: 1, color: "#6fbf73", icon: "muscle"},
-  {key: "bW", label: "Knochenmasse", unit: "kg", digits: 1, color: "#c9cdd3", icon: "bone"},
-  {key: "IF", label: "Viszeralfett", unit: "", digits: 0, color: "#ff9f43", icon: "visceral"},
-  {key: "rA", label: "Stoffwechselalter", unit: "Jahre", digits: 0, color: "#3ad0c4", icon: "age"},
-  {key: "segF", label: "Fett je Segment", unit: "%", digits: 1, color: "#f0645a", icon: "segment"},
-  {key: "segM", label: "Muskeln je Segment", unit: "kg", digits: 1, color: "#6fbf73", icon: "segment"}
+  {key: "weight", label: "Gewicht", short: "Gewicht", unit: "kg", digits: 1, color: "#a78bfa", icon: "weight"},
+  {key: "MI", label: "BMI", short: "BMI", unit: "", digits: 1, color: "#f4c542", icon: "bmi"},
+  {key: "FW", label: "Körperfett", short: "Körperfett", unit: "%", digits: 1, color: "#f0645a", icon: "fat"},
+  {key: "ww", label: "Wasser", short: "Wasser", unit: "%", digits: 1, color: "#4fb3e8", icon: "water"},
+  {key: "mW", label: "Muskelmasse", short: "Muskeln", unit: "kg", digits: 1, color: "#6fbf73", icon: "muscle"},
+  {key: "bW", label: "Knochenmasse", short: "Knochen", unit: "kg", digits: 1, color: "#c9cdd3", icon: "bone"},
+  {key: "IF", label: "Viszeralfett", short: "Viszeral", unit: "", digits: 0, color: "#ff9f43", icon: "visceral"},
+  {key: "rA", label: "Stoffwechselalter", short: "Stoffw.alter", unit: "Jahre", digits: 0, color: "#3ad0c4", icon: "age"},
+  {key: "segF", label: "Fett je Segment", short: "Fett je Segment", unit: "%", digits: 1, color: "#f0645a", icon: "segment"},
+  {key: "segM", label: "Muskeln je Segment", short: "Muskeln je Segment", unit: "kg", digits: 1, color: "#6fbf73", icon: "segment"}
 ];
 const SEG_COLORS = ["#a78bfa", "#4fb3e8", "#6fbf73", "#f4c542", "#f0645a"];
 const SEG_F = [["Arm re.", "Fr"], ["Arm li.", "Fl"], ["Bein re.", "FR"], ["Bein li.", "FL"], ["Rumpf", "FT"]];
@@ -286,7 +290,7 @@ function renderOverview() {
 
 function renderChips() {
   $("chips").innerHTML = CHART.map(c =>
-    `<button class="chip ${c.key === metricKey ? "active" : ""}" style="--c:${c.color}" title="${esc(c.label)}" aria-label="${esc(c.label)}" onclick="setMetric('${c.key}')">${icon(c.icon)}</button>`).join("");
+    `<button class="chip ${c.key === metricKey ? "active" : ""}" style="--c:${c.color}" title="${esc(c.label)}" aria-label="${esc(c.label)}" onclick="setMetric('${c.key}')"><span class="chip-ic">${icon(c.icon)}</span><span class="chip-lb">${esc(c.short)}</span></button>`).join("");
   const cur = CHART.find(c => c.key === metricKey) || CHART[0];
   $("metricName").textContent = cur.label + (cur.unit ? " · " + cur.unit : "");
 }
