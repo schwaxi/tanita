@@ -4,7 +4,8 @@
 <title>Tanita</title>
 <style>
  body{font-family:system-ui;max-width:1000px;margin:auto;padding:1em}
- table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid #ddd;padding:4px;text-align:left}
+ table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}
+ th{font-weight:600;color:#555;white-space:nowrap} td:first-child{white-space:nowrap}
  #chart{height:400px} section{margin-bottom:2em}
 </style>
 <h1>Tanita</h1>
@@ -39,8 +40,9 @@ const saveUser = slot => send(`/api/users/${slot}`, "PUT", {name:$("n"+slot).val
 const name = slot => esc(S.users.find(u => u.slot === slot).name);
 const cells = m => `<td>${m.ts}</td><td>${name(m.slot)}</td><td>${m.weight} kg</td><td>${m.data.FW ?? "-"} % Fett</td>`;
 let G = {status:"logged_out", message:"", user:"", slot:1};
+const statusLabel = s => ({ok:"bestätigt", review:"zu prüfen", rejected:"verworfen", new:"neu"}[s] || s);
 const garminCell = m => m.garmin ? `✓ ${esc(m.garmin)}`
-  : (m.status === "ok" && m.slot === G.slot ? `<button onclick="toGarmin(${m.id})">→ Garmin</button>` : "–");
+  : (m.status === "ok" && m.slot === G.slot ? `<button onclick="toGarmin(${m.id})">→ Garmin</button>` : "");
 async function toGarmin(id) {
   const r = await fetch(`/api/measurements/${id}/garmin`, {method:"POST"});
   if (!r.ok) { const j = await r.json().catch(() => null); alert(j?.detail || "Garmin-Upload fehlgeschlagen"); }
@@ -76,14 +78,16 @@ async function load() {
   $("who").innerHTML = S.users.map(u => `<option value="${u.slot}">${esc(u.name)}</option>`).join("");
   if (selected) $("who").value = selected;
   const review = S.measurements.filter(m => m.status === "review");
-  $("review").innerHTML = review.map(m => `<tr>${cells(m)}<td>${m.reason}</td><td>
+  $("review").innerHTML = "<tr><th>Zeitpunkt</th><th>Person</th><th>Gewicht</th><th>Körperfett</th><th>Abweichung</th><th>Aktion</th></tr>" +
+    (review.map(m => `<tr>${cells(m)}<td>${m.reason}</td><td>
     <button onclick="act(${m.id},'ok')">Bestätigen</button>
     <button onclick="act(${m.id},'rejected')">Verwerfen</button>
     <select onchange="act(${m.id},'ok',+this.value)"><option>Zuordnen zu…</option>
     ${S.users.filter(u => u.slot !== m.slot).map(u =>
       `<option value="${u.slot}">${esc(u.name)}${u.slot === m.suggest ? " (Vorschlag)" : ""}</option>`).join("")}
-    </select></td></tr>`).join("") || "<tr><td>Nichts zu prüfen</td></tr>";
-  $("list").innerHTML = S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${m.status}</td><td>${garminCell(m)}</td><td>
+    </select></td></tr>`).join("") || "<tr><td colspan='6'>Nichts zu prüfen</td></tr>");
+  $("list").innerHTML = "<tr><th>Zeitpunkt</th><th>Person</th><th>Gewicht</th><th>Körperfett</th><th>Status</th><th>Garmin</th><th>Aktion</th></tr>" +
+    S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${statusLabel(m.status)}</td><td>${garminCell(m)}</td><td>
     <button onclick="act(${m.id},'${m.status === "rejected" ? "ok" : "rejected"}')">
     ${m.status === "rejected" ? "Wiederherstellen" : "Verwerfen"}</button></td></tr>`).join("");
   draw();
