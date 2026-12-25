@@ -1,108 +1,414 @@
 <!doctype html>
+<html lang="de">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Tanita</title>
 <style>
- body{font-family:system-ui;max-width:1000px;margin:auto;padding:1em}
- table{border-collapse:collapse;width:100%} td,th{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}
- th{font-weight:600;color:#555;white-space:nowrap} td:first-child{white-space:nowrap}
- #chart{height:400px} section{margin-bottom:2em}
+:root{
+  --bg:#0f1115; --surface:#181b21; --surface2:#20242d; --surface3:#282d38;
+  --line:#2a2f3a; --text:#e8eaf0; --muted:#98a0ad; --accent:#a78bfa;
+  --radius:18px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1080px;margin:0 auto;padding:14px 16px;background:rgba(15,17,21,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.title{font-size:20px;font-weight:700;margin-right:auto;letter-spacing:.2px}
+.title small{display:block;font-size:11.5px;font-weight:400;color:var(--muted);letter-spacing:.3px}
+.garmin{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:6px 12px;max-width:100%;min-width:0}
+.garmin span{overflow-wrap:anywhere}
+.dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+.dot.on{background:#4ade80;box-shadow:0 0 8px rgba(74,222,128,.6)}
+.dot.off{background:#6b7280}
+.garmin button{font-size:12px;padding:4px 10px;border-radius:999px}
+main{max-width:1080px;margin:0 auto;padding:0 16px 56px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:16px 0 2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.tab{padding:8px 18px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:14px;cursor:pointer;white-space:nowrap;transition:.15s}
+.tab:hover{color:var(--text);border-color:#3b4252}
+.tab.active{background:var(--accent);border-color:transparent;color:#14121d;font-weight:600}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-top:16px}
+.cardhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.card h2{margin:0;font-size:15px;font-weight:600}
+.muted{color:var(--muted);font-size:13px}
+button{font:inherit;font-size:13px;border-radius:11px;border:1px solid var(--line);background:var(--surface2);color:var(--text);padding:7px 13px;cursor:pointer;transition:.15s}
+button:hover{background:var(--surface3)}
+button.primary{background:var(--accent);border-color:transparent;color:#14121d;font-weight:600}
+button.primary:hover{filter:brightness(1.08);background:var(--accent)}
+button.ghost{background:transparent}
+button.ghost:hover{background:var(--surface2)}
+button.danger{color:#fca5a5}
+input,select{font:inherit;font-size:13px;background:var(--surface2);border:1px solid var(--line);color:var(--text);border-radius:11px;padding:7px 10px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+input[type=number]{width:5.5em}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ov-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ov-main{font-size:46px;font-weight:700;letter-spacing:-1px;line-height:1.05}
+.ov-main small{font-size:18px;font-weight:500;color:var(--muted);margin-left:6px;letter-spacing:0}
+.ov-sub{font-size:13px;color:var(--muted);margin-top:4px}
+.ov-when{font-size:12.5px;color:var(--muted);text-align:right}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:10px}
+.ov-tile{display:flex;align-items:center;gap:12px;background:var(--surface2);border-radius:14px;padding:10px 14px;min-width:0}
+.ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#14121d;background:var(--c)}
+.ic svg{width:21px;height:21px;stroke-width:2.1}
+.ov-label{flex:1;min-width:0}
+.ov-label b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-delta{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-val{font-size:17px;font-weight:600;text-align:right;white-space:nowrap}
+.ov-val small{font-size:11px;font-weight:400;color:var(--muted);margin-left:2px}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:none}
+.chip{width:44px;height:44px;padding:0;flex:0 0 auto;border-radius:50%;border:2px solid transparent;background:var(--surface2);color:#8b93a1;display:flex;align-items:center;justify-content:center}
+.chip svg{width:21px;height:21px}
+.chip:hover{color:var(--text);background:var(--surface3)}
+.chip.active{background:var(--c);color:#14121d;border-color:rgba(255,255,255,.28)}
+.chart{height:380px}
+.review{display:grid;gap:10px}
+.ritem{background:var(--surface2);border-radius:14px;padding:12px 14px}
+.ric-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ric-who{font-weight:600;font-size:14px}
+.ric-when{font-size:12.5px;color:var(--muted)}
+.ric-weight{margin-left:auto;font-size:18px;font-weight:700}
+.ric-weight small{font-size:12px;font-weight:500;color:var(--muted)}
+.ric-reason{font-size:13px;color:#fcd34d;margin:3px 0 10px}
+.ric-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tablewrap{overflow-x:auto;margin:0 -4px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600;text-align:left;padding:4px 10px 8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid rgba(42,47,58,.7);white-space:nowrap;vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+td.when{color:var(--muted);font-variant-numeric:tabular-nums}
+td.w{font-weight:600}
+td.acts{text-align:right;padding-right:0}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1.5}
+.pill.ok{background:rgba(74,222,128,.14);color:#86efac}
+.pill.review{background:rgba(251,191,36,.14);color:#fcd34d}
+.pill.rejected{background:rgba(148,163,184,.14);color:#94a3b8}
+.gsent{color:#86efac;font-size:12.5px}
+td button{font-size:12px;padding:5px 10px}
+.setrow{padding:12px 0;border-top:1px solid rgba(42,47,58,.6)}
+.setrow:first-of-type{border-top:none;padding-top:0}
+.settitle{font-size:13px;font-weight:600;margin-bottom:10px}
+.setline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn-file{display:inline-block;font-size:13px;border-radius:11px;border:1px solid transparent;background:var(--accent);color:#14121d;font-weight:600;padding:8px 14px;cursor:pointer}
+.btn-file:hover{filter:brightness(1.08)}
+.btn-file input{display:none}
+.users{display:grid;gap:10px}
+.urow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.uslot{font-size:12.5px;color:var(--muted);min-width:52px}
+.uthr{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.empty{padding:20px 0;text-align:center;color:var(--muted);font-size:13.5px}
+@media (max-width:640px){
+  .ov-main{font-size:38px}
+  .card{padding:16px}
+  .chart{height:320px}
+}
 </style>
-<h1>Tanita</h1>
-<section><b>DATA*.CSV von der SD-Karte wählen:</b> <input type="file" id="files" multiple accept=".csv"> <span id="msg"></span></section>
-<section><b>Garmin Connect:</b> <span id="garmin"></span></section>
-<section><h2>Personen (Name, Grenze in %)</h2><div id="users"></div></section>
-<section><h2>Prüfliste</h2><table id="review"></table></section>
-<section><h2>Verlauf</h2><select id="who"></select> <select id="metric"></select><div id="chart"></div></section>
-<section><h2>Messungen (neueste 50)</h2><table id="list"></table></section>
+</head>
+<body>
+<div class="topbar">
+  <div class="title">Tanita<small>Körperanalyse</small></div>
+  <div class="garmin" id="garmin"></div>
+</div>
+<main>
+  <div class="tabs" id="tabs"></div>
+
+  <section class="card">
+    <div id="overview"></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Verlauf</h2><span class="muted" id="metricName"></span></div>
+    <div class="chips" id="chips"></div>
+    <div id="chart" class="chart"></div>
+  </section>
+
+  <section class="card" id="reviewCard" hidden>
+    <div class="cardhead"><h2>Prüfliste</h2><span class="muted" id="reviewCount"></span></div>
+    <div id="review" class="review"></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Letzte Messungen</h2><span class="muted">neueste 50</span></div>
+    <div class="tablewrap"><table id="list"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Einstellungen</h2></div>
+    <div class="setrow">
+      <div class="settitle">CSV von der SD-Karte</div>
+      <div class="setline">
+        <label class="btn-file">Datei wählen<input type="file" id="files" multiple accept=".csv"></label>
+        <span id="msg" class="muted"></span>
+      </div>
+    </div>
+    <div class="setrow">
+      <div class="settitle">Personen <span class="muted">· Name und Abweichungsgrenze</span></div>
+      <div id="users" class="users"></div>
+    </div>
+  </section>
+</main>
 <script src="/echarts.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const metrics = {
- "Gewicht (kg)":{Gewicht:"weight"}, "Körperfett (%)":{Fett:"FW"}, "Muskelmasse (kg)":{Muskeln:"mW"},
- "Wasser (%)":{Wasser:"ww"}, "Viszeralfett":{Stufe:"IF"}, "Knochenmasse (kg)":{Knochen:"bW"},
- "BMI":{BMI:"MI"}, "Stoffwechselalter":{Alter:"rA"},
- "Fett je Segment (%)":{"Arm re.":"Fr","Arm li.":"Fl","Bein re.":"FR","Bein li.":"FL",Rumpf:"FT"},
- "Muskeln je Segment (kg)":{"Arm re.":"mr","Arm li.":"ml","Bein re.":"mR","Bein li.":"mL",Rumpf:"mT"}
-};
-$("metric").innerHTML = Object.keys(metrics).map(k => `<option>${k}</option>`).join("");
-const chart = echarts.init($("chart"));
-let S;
+const num = (v, d = 1) => (v === null || v === undefined || v === "" || isNaN(v)) ? "–"
+  : Number(v).toLocaleString("de-DE", {minimumFractionDigits: d, maximumFractionDigits: d});
+const dt = ts => new Date(ts.replace(" ", "T"));
+const fTime = ts => dt(ts).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+const fShort = ts => dt(ts).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit", year: "numeric"}) + " · " + fTime(ts);
+const fLong = ts => dt(ts).toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "long", year: "numeric"}) + " · " + fTime(ts);
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 
-async function send(url, method, body) {
-  const r = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
-  if (!r.ok) alert("Fehler " + r.status);
-  load();
+const ICONS = {
+  weight: '<circle cx="12" cy="14.8" r="5.6"/><path d="M9.3 10.2c0-3.4 5.4-3.4 5.4 0"/>',
+  bmi: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7.5h8M8 11.5h2M12 11.5h2M16 11.5h.01M8 15.5h2M12 15.5h2"/>',
+  fat: '<circle cx="7.5" cy="16.5" r="2.3"/><circle cx="16.5" cy="7.5" r="2.3"/><path d="M18.5 5.5L5.5 18.5"/>',
+  water: '<path d="M12 3.5c3.2 3.7 5.5 6.6 5.5 9.5a5.5 5.5 0 0 1-11 0c0-2.9 2.3-5.8 5.5-9.5z"/>',
+  muscle: '<rect x="2.5" y="9" width="3" height="6" rx="1.2"/><rect x="18.5" y="9" width="3" height="6" rx="1.2"/><rect x="6" y="6.5" width="3" height="11" rx="1.2"/><rect x="15" y="6.5" width="3" height="11" rx="1.2"/><path d="M9 12h6"/>',
+  bone: '<path d="M7.5 16.5l9-9"/><circle cx="6.1" cy="15.1" r="2"/><circle cx="8.9" cy="17.9" r="2"/><circle cx="17.9" cy="8.9" r="2"/><circle cx="15.1" cy="6.1" r="2"/>',
+  visceral: '<path d="M12 4l8 4-8 4-8-4 8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+  age: '<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 5 6 5 9s-5 4-5 9"/><path d="M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+  segment: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ""}</svg>`;
+
+const CHART = [
+  {key: "weight", label: "Gewicht", unit: "kg", digits: 1, color: "#a78bfa", icon: "weight"},
+  {key: "MI", label: "BMI", unit: "", digits: 1, color: "#f4c542", icon: "bmi"},
+  {key: "FW", label: "Körperfett", unit: "%", digits: 1, color: "#f0645a", icon: "fat"},
+  {key: "ww", label: "Wasser", unit: "%", digits: 1, color: "#4fb3e8", icon: "water"},
+  {key: "mW", label: "Muskelmasse", unit: "kg", digits: 1, color: "#6fbf73", icon: "muscle"},
+  {key: "bW", label: "Knochenmasse", unit: "kg", digits: 1, color: "#c9cdd3", icon: "bone"},
+  {key: "IF", label: "Viszeralfett", unit: "", digits: 0, color: "#ff9f43", icon: "visceral"},
+  {key: "rA", label: "Stoffwechselalter", unit: "Jahre", digits: 0, color: "#3ad0c4", icon: "age"},
+  {key: "segF", label: "Fett je Segment", unit: "%", digits: 1, color: "#f0645a", icon: "segment"},
+  {key: "segM", label: "Muskeln je Segment", unit: "kg", digits: 1, color: "#6fbf73", icon: "segment"}
+];
+const SEG_COLORS = ["#a78bfa", "#4fb3e8", "#6fbf73", "#f4c542", "#f0645a"];
+const SEG_F = [["Arm re.", "Fr"], ["Arm li.", "Fl"], ["Bein re.", "FR"], ["Bein li.", "FL"], ["Rumpf", "FT"]];
+const SEG_M = [["Arm re.", "mr"], ["Arm li.", "ml"], ["Bein re.", "mR"], ["Bein li.", "mL"], ["Rumpf", "mT"]];
+CHART.forEach(c => {
+  if (c.key === "segF" || c.key === "segM") {
+    c.series = (c.key === "segF" ? SEG_F : SEG_M).map(([n, k], i) => ({name: n, color: SEG_COLORS[i], get: m => m.data?.[k]}));
+  } else {
+    c.get = m => c.key === "weight" ? m.weight : m.data?.[c.key];
+  }
+});
+
+let S = {users: [], measurements: []};
+let G = {status: "logged_out", message: "", user: "", slot: 1};
+let slot = null;
+let metricKey = "weight";
+const chart = echarts.init($("chart"));
+
+const name = s => esc(S.users.find(u => u.slot === s)?.name ?? "Platz " + s);
+const val = (m, c) => c.key === "weight" ? m.weight : m.data?.[c.key];
+const statusLabel = s => ({ok: "bestätigt", review: "zu prüfen", rejected: "verworfen", new: "neu"}[s] || s);
+
+async function api(url, method, body) {
+  const r = await fetch(url, {method, headers: body ? {"Content-Type": "application/json"} : undefined, body: body ? JSON.stringify(body) : undefined});
+  if (!r.ok) { const j = await r.json().catch(() => null); alert(j?.detail || ("Fehler " + r.status)); }
+  await load();
 }
-const act = (id, status, slot=null) => send(`/api/measurements/${id}`, "POST", {status, slot});
-const saveUser = slot => send(`/api/users/${slot}`, "PUT", {name:$("n"+slot).value, threshold:+$("t"+slot).value});
-const name = slot => esc(S.users.find(u => u.slot === slot).name);
-const cells = m => `<td>${m.ts}</td><td>${name(m.slot)}</td><td>${m.weight} kg</td><td>${m.data.FW ?? "-"} % Fett</td>`;
-let G = {status:"logged_out", message:"", user:"", slot:1};
-const statusLabel = s => ({ok:"bestätigt", review:"zu prüfen", rejected:"verworfen", new:"neu"}[s] || s);
-const garminCell = m => m.garmin ? `✓ ${esc(m.garmin)}`
-  : (m.status === "ok" && m.slot === G.slot ? `<button onclick="toGarmin(${m.id})">→ Garmin</button>` : "");
+const act = (id, status, s = null) => api(`/api/measurements/${id}`, "POST", {status, slot: s});
+const saveUser = s => api(`/api/users/${s}`, "PUT", {name: $("n" + s).value, threshold: +$("t" + s).value});
+
 async function toGarmin(id) {
-  const r = await fetch(`/api/measurements/${id}/garmin`, {method:"POST"});
+  const r = await fetch(`/api/measurements/${id}/garmin`, {method: "POST"});
   if (!r.ok) { const j = await r.json().catch(() => null); alert(j?.detail || "Garmin-Upload fehlgeschlagen"); }
   load();
 }
 async function reconnect() {
-  G = await (await fetch("/api/garmin/connect", {method:"POST"})).json();
+  await fetch("/api/garmin/connect", {method: "POST"}).catch(() => {});
   load();
 }
 
+function renderGarmin() {
+  const ok = G.status === "ok";
+  $("garmin").innerHTML = `<span class="dot ${ok ? "on" : "off"}"></span>` + (ok
+    ? `<span>Garmin · ${esc(G.user || "verbunden")} · Platz ${G.slot}</span>`
+    : `<span>${esc(G.message || "Garmin nicht verbunden")}</span><button onclick="reconnect()">Verbinden</button>`);
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = S.users.map(u =>
+    `<button class="tab ${u.slot === slot ? "active" : ""}" onclick="setSlot(${u.slot})">${esc(u.name)}</button>`).join("");
+}
+function setSlot(s) {
+  slot = s;
+  try { localStorage.setItem("tanita.slot", s); } catch (e) {}
+  renderTabs(); renderOverview(); draw();
+}
+
+function renderOverview() {
+  const ok = S.measurements.filter(m => m.slot === slot && m.status === "ok");
+  const cur = ok[ok.length - 1], prev = ok[ok.length - 2];
+  if (!cur) {
+    $("overview").innerHTML = `<div class="empty">Noch keine bestätigten Messungen${slot ? " für " + name(slot) : ""}.</div>`;
+    return;
+  }
+  const dw = prev ? +(cur.weight - prev.weight).toFixed(1) : null;
+  const sub = dw === null ? "erste bestätigte Messung"
+    : dw === 0 ? "unverändert zur letzten Messung"
+    : `${dw > 0 ? "↑ +" : "↓ −"}${num(Math.abs(dw), 1)} kg zur letzten Messung`;
+  const tiles = CHART.slice(1, 8).map(c => {
+    const v = val(cur, c);
+    if (v === null || v === undefined) return "";
+    let delta = "";
+    if (prev) {
+      const p = val(prev, c);
+      if (p !== null && p !== undefined) {
+        const d = +(v - p).toFixed(c.digits);
+        const u = c.unit && c.unit !== "Jahre" ? " " + c.unit : "";
+        delta = d === 0 ? "→ unverändert" : `${d > 0 ? "↑ +" : "↓ −"}${num(Math.abs(d), c.digits)}${u}`;
+      }
+    }
+    return `<div class="ov-tile">
+      <span class="ic" style="--c:${c.color}">${icon(c.icon)}</span>
+      <div class="ov-label"><b>${c.label}</b><span class="ov-delta">${delta || "–"}</span></div>
+      <div class="ov-val">${num(v, c.digits)}<small>${c.unit}</small></div>
+    </div>`;
+  }).join("");
+  $("overview").innerHTML = `
+    <div class="ov-hero">
+      <div>
+        <div class="ov-main">${num(cur.weight, 1)}<small>kg</small></div>
+        <div class="ov-sub">${sub}</div>
+      </div>
+      <div class="ov-when">${fLong(cur.ts)}</div>
+    </div>
+    <div class="ov-grid">${tiles}</div>`;
+}
+
+function renderChips() {
+  $("chips").innerHTML = CHART.map(c =>
+    `<button class="chip ${c.key === metricKey ? "active" : ""}" style="--c:${c.color}" title="${esc(c.label)}" aria-label="${esc(c.label)}" onclick="setMetric('${c.key}')">${icon(c.icon)}</button>`).join("");
+  const cur = CHART.find(c => c.key === metricKey) || CHART[0];
+  $("metricName").textContent = cur.label + (cur.unit ? " · " + cur.unit : "");
+}
+function setMetric(k) { metricKey = k; renderChips(); draw(); }
+
 function draw() {
-  const rows = S.measurements.filter(m => m.slot === +$("who").value && m.status === "ok");
+  const c = CHART.find(x => x.key === metricKey) || CHART[0];
+  const ok = S.measurements.filter(m => m.slot === slot && m.status === "ok");
+  const multi = !!c.series;
+  const defs = multi ? c.series : [{name: c.label, color: c.color, get: c.get}];
+  const unit = c.unit ? " " + c.unit : "";
   chart.setOption({
-    tooltip:{trigger:"axis"}, legend:{}, xAxis:{type:"time"}, yAxis:{scale:true},
-    dataZoom:[{type:"slider"},{type:"inside"}],
-    series: Object.entries(metrics[$("metric").value]).map(([label,key]) => ({
-      name:label, type:"line",
-      data: rows.map(m => [m.ts, key === "weight" ? m.weight : m.data[key]])
-    }))
+    backgroundColor: "transparent",
+    grid: {left: 48, right: 20, top: 16, bottom: 64},
+    tooltip: {
+      trigger: "axis", confine: true,
+      backgroundColor: "#20242d", borderColor: "#2c313c", borderWidth: 1,
+      textStyle: {color: "#e8eaf0", fontSize: 12},
+      axisPointer: {type: "line", lineStyle: {color: "#5b6472", type: "dashed"}},
+      formatter: ps => {
+        if (!ps || !ps.length) return "";
+        const d = new Date(ps[0].value[0]);
+        const head = d.toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "short", year: "numeric"}) + " · " + d.toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"});
+        return `<div style="font-weight:600;margin-bottom:4px">${head}</div>` +
+          ps.map(p => `<div>${p.marker}${esc(p.seriesName)}: <b>${num(p.value[1], c.digits)}${unit}</b></div>`).join("");
+      }
+    },
+    xAxis: {type: "time", axisLine: {lineStyle: {color: "#2c313c"}}, axisTick: {show: false}, axisLabel: {color: "#98a0ad", fontSize: 11, hideOverlap: true}, splitLine: {show: false}},
+    yAxis: {type: "value", scale: true, axisLabel: {color: "#98a0ad", fontSize: 11}, splitLine: {lineStyle: {color: "rgba(255,255,255,.06)"}}},
+    dataZoom: [{type: "inside"}, {
+      type: "slider", height: 22, bottom: 12, borderColor: "transparent", backgroundColor: "#12151b",
+      fillerColor: rgba(c.color, .2), handleStyle: {color: c.color, borderColor: c.color}, moveHandleStyle: {color: c.color},
+      textStyle: {color: "#98a0ad", fontSize: 10},
+      dataBackground: {lineStyle: {color: "#2c313c"}, areaStyle: {color: "#181b21"}},
+      selectedDataBackground: {lineStyle: {color: c.color}, areaStyle: {color: rgba(c.color, .15)}}
+    }],
+    series: defs.map(d => ({
+      name: d.name, type: "line", smooth: true, symbol: "circle", symbolSize: 7, showSymbol: ok.length <= 40,
+      lineStyle: {width: 2.5, color: d.color},
+      itemStyle: {color: d.color, borderColor: "#0f1115", borderWidth: 2},
+      areaStyle: multi ? undefined : {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: rgba(d.color, .35)}, {offset: 1, color: rgba(d.color, 0)}])},
+      emphasis: {focus: "series"},
+      data: ok.map(m => [m.ts.replace(" ", "T"), d.get(m)]).filter(p => p[1] !== null && p[1] !== undefined && p[1] !== "")
+    })),
+    graphic: ok.length === 0 ? [{type: "text", left: "center", top: "middle", style: {text: "Keine bestätigten Messungen", fill: "#98a0ad", fontSize: 14}}] : []
   }, true);
 }
 
-async function load() {
-  S = await (await fetch("/api/state")).json();
-  G = await (await fetch("/api/garmin")).json();
-  $("garmin").innerHTML = G.status === "ok"
-    ? `verbunden${G.user ? " als " + esc(G.user) : ""} · Upload für Platz ${G.slot}`
-    : `${esc(G.message || G.status)} <button onclick="reconnect()">Verbinden</button>`;
-  const selected = $("who").value;
-  $("users").innerHTML = S.users.map(u => `<p>Platz ${u.slot}: <input id="n${u.slot}" value="${esc(u.name)}">
-    <input id="t${u.slot}" type="number" step="0.5" value="${u.threshold}" style="width:5em">
-    <button onclick="saveUser(${u.slot})">Speichern</button></p>`).join("");
-  $("who").innerHTML = S.users.map(u => `<option value="${u.slot}">${esc(u.name)}</option>`).join("");
-  if (selected) $("who").value = selected;
+function renderReview() {
   const review = S.measurements.filter(m => m.status === "review");
-  $("review").innerHTML = "<tr><th>Zeitpunkt</th><th>Person</th><th>Gewicht</th><th>Körperfett</th><th>Abweichung</th><th>Aktion</th></tr>" +
-    (review.map(m => `<tr>${cells(m)}<td>${m.reason}</td><td>
-    <button onclick="act(${m.id},'ok')">Bestätigen</button>
-    <button onclick="act(${m.id},'rejected')">Verwerfen</button>
-    <select onchange="act(${m.id},'ok',+this.value)"><option>Zuordnen zu…</option>
-    ${S.users.filter(u => u.slot !== m.slot).map(u =>
-      `<option value="${u.slot}">${esc(u.name)}${u.slot === m.suggest ? " (Vorschlag)" : ""}</option>`).join("")}
-    </select></td></tr>`).join("") || "<tr><td colspan='6'>Nichts zu prüfen</td></tr>");
-  $("list").innerHTML = "<tr><th>Zeitpunkt</th><th>Person</th><th>Gewicht</th><th>Körperfett</th><th>Status</th><th>Garmin</th><th>Aktion</th></tr>" +
-    S.measurements.slice(-50).reverse().map(m => `<tr>${cells(m)}<td>${statusLabel(m.status)}</td><td>${garminCell(m)}</td><td>
-    <button onclick="act(${m.id},'${m.status === "rejected" ? "ok" : "rejected"}')">
-    ${m.status === "rejected" ? "Wiederherstellen" : "Verwerfen"}</button></td></tr>`).join("");
-  draw();
+  $("reviewCard").hidden = review.length === 0;
+  $("reviewCount").textContent = review.length ? `${review.length} offen` : "";
+  $("review").innerHTML = review.map(m => `<div class="ritem">
+    <div class="ric-head">
+      <span class="ric-who">${name(m.slot)}</span>
+      <span class="ric-when">${fShort(m.ts)}</span>
+      <span class="ric-weight">${num(m.weight, 1)}<small> kg</small></span>
+    </div>
+    <div class="ric-reason">${esc(m.reason || "")}</div>
+    <div class="ric-actions">
+      <button class="primary" onclick="act(${m.id},'ok')">Bestätigen</button>
+      <button class="ghost danger" onclick="act(${m.id},'rejected')">Verwerfen</button>
+      <select onchange="if(this.value)act(${m.id},'ok',+this.value)" aria-label="Andere Person zuordnen">
+        <option value="">Zuordnen zu…</option>
+        ${S.users.filter(u => u.slot !== m.slot).map(u =>
+          `<option value="${u.slot}">${esc(u.name)}${u.slot === m.suggest ? " (Vorschlag)" : ""}</option>`).join("")}
+      </select>
+    </div>
+  </div>`).join("");
+}
+
+const garminCell = m => m.garmin ? `<span class="gsent">✓ ${esc(m.garmin)}</span>`
+  : (m.status === "ok" && m.slot === G.slot ? `<button class="ghost" onclick="toGarmin(${m.id})">→ Garmin</button>` : `<span class="muted">–</span>`);
+
+function renderList() {
+  const rows = S.measurements.slice(-50).reverse();
+  $("list").innerHTML = `<thead><tr><th>Zeitpunkt</th><th>Person</th><th>Gewicht</th><th>Körperfett</th><th>Status</th><th>Garmin</th><th></th></tr></thead><tbody>` +
+    (rows.map(m => `<tr>
+      <td class="when">${fShort(m.ts)}</td>
+      <td>${name(m.slot)}</td>
+      <td class="w">${num(m.weight, 1)} kg</td>
+      <td>${m.data?.FW != null ? num(m.data.FW, 1) + " %" : "–"}</td>
+      <td><span class="pill ${esc(m.status)}">${esc(statusLabel(m.status))}</span></td>
+      <td>${garminCell(m)}</td>
+      <td class="acts"><button class="ghost ${m.status === "rejected" ? "" : "danger"}" onclick="act(${m.id},'${m.status === "rejected" ? "ok" : "rejected"}')">${m.status === "rejected" ? "Wiederherstellen" : "Verwerfen"}</button></td>
+    </tr>`).join("") || `<tr><td colspan="7" class="muted">Noch keine Messungen.</td></tr>`) + "</tbody>";
+}
+
+function renderUsers() {
+  $("users").innerHTML = S.users.map(u => `<div class="urow">
+    <span class="uslot">Platz ${u.slot}</span>
+    <input id="n${u.slot}" value="${esc(u.name)}" placeholder="Name" aria-label="Name Platz ${u.slot}">
+    <label class="uthr">Grenze <input id="t${u.slot}" type="number" step="0.5" min="0.5" max="50" value="${u.threshold}"> %</label>
+    <button onclick="saveUser(${u.slot})">Speichern</button>
+  </div>`).join("");
+}
+
+async function load() {
+  const [state, garmin] = await Promise.all([
+    fetch("/api/state").then(r => r.json()),
+    fetch("/api/garmin").then(r => r.json())
+  ]);
+  S = state; G = garmin;
+  if (!S.users.some(u => u.slot === slot)) {
+    let saved = 0;
+    try { saved = +localStorage.getItem("tanita.slot") || 0; } catch (e) {}
+    slot = S.users.some(u => u.slot === saved) ? saved : (S.users[0]?.slot ?? 1);
+  }
+  renderGarmin(); renderTabs(); renderUsers(); renderOverview(); renderChips(); draw(); renderReview(); renderList();
 }
 
 $("files").onchange = async e => {
   const form = new FormData();
   [...e.target.files].forEach(f => form.append("files", f));
-  const r = await fetch("/api/import", {method:"POST", body:form});
+  const r = await fetch("/api/import", {method: "POST", body: form});
   const j = r.ok ? await r.json() : null;
   $("msg").textContent = j ? `${j.added} neu, ${j.skipped} schon vorhanden` : "Fehler beim Import";
   e.target.value = "";
   load();
 };
-$("who").onchange = $("metric").onchange = draw;
 onresize = () => chart.resize();
 load();
 </script>
+</body>
+</html>

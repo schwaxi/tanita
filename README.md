@@ -11,6 +11,17 @@ Dashboard für Messwerte der Tanita BC-601. Die `DATA*.CSV`-Dateien von der SD-K
 | `Dockerfile` | Python-3.12-Image, lädt ECharts beim Build |
 | `docker-compose.yml` | Unraid-Compose, Port `8087:8000`, Volume `/data` |
 
+## Oberfläche
+
+Die Gestaltung ist an [openScale](https://github.com/oliexdev/openScale) angelehnt (dunkles Material-Design):
+
+- **Personen-Tabs** oben wechseln zwischen den Speicherplätzen.
+- **Aktuell**: letzte bestätigte Messung groß mit Gewicht und Änderung zur vorherigen Messung, darunter Kacheln für BMI, Körperfett, Wasser, Muskel-/Knochenmasse, Viszeralfett und Stoffwechselalter mit Delta-Pfeilen.
+- **Verlauf**: farbige Metrik-Kreise schalten das Diagramm um (Gewicht, BMI, Körperfett, Wasser, Muskelmasse, Knochenmasse, Viszeralfett, Stoffwechselalter sowie Fett/Muskeln je Segment); Zoomen und Ziehen direkt im Chart.
+- **Prüfliste**: erscheint nur, wenn Ausreißer zu prüfen sind (Bestätigen, Verwerfen, anderer Person zuordnen).
+- **Letzte Messungen**: Tabelle mit Status-Pills (bestätigt / zu prüfen / verworfen) und Garmin-Upload-Button.
+- **Einstellungen**: CSV-Import und Personenverwaltung (Name, Abweichungsgrenze).
+
 ## Deployment auf Unraid
 
 Das Image wird direkt aus diesem Repository gebaut (`build.context` zeigt auf die GitHub-URL). Im Stack-Verzeichnis:
