@@ -2,6 +2,16 @@
 
 Dashboard für Messwerte der Tanita BC-601. Die `DATA*.CSV`-Dateien von der SD-Karte werden per Weboberfläche hochgeladen, in SQLite gespeichert, auf Ausreißer geprüft, als Verlauf dargestellt und bestätigte Messungen zu Garmin Connect hochgeladen.
 
+## Screenshots
+
+Die Screenshots sind mit Demo-Daten (Alex, Mara) aufgenommen.
+
+| Übersicht | Verlauf (Muskeln je Segment) |
+|---|---|
+| ![Übersicht](docs/screenshots/dashboard.png) | ![Verlauf mit Segment-Muskeln](docs/screenshots/verlauf-segmente.png) |
+| **Prüfliste und Letzte Messungen** | **Einstellungen** |
+| ![Prüfliste und Messliste](docs/screenshots/pruefliste-messungen.png) | ![Einstellungen](docs/screenshots/einstellungen.png) |
+
 ## Aufbau
 
 | Datei | Zweck |
