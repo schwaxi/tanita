@@ -36,7 +36,14 @@ Die Gestaltung ist an [openScale](https://github.com/oliexdev/openScale) angeleh
 
 ## Deployment auf Unraid
 
-Das Image wird direkt aus diesem Repository gebaut (`build.context` zeigt auf die GitHub-URL). Im Stack-Verzeichnis:
+Das Image wird direkt aus diesem Repository gebaut (`build.context` zeigt auf die GitHub-URL). Voraussetzung für den Garmin-Upload: der [Garmin Gateway](https://github.com/schwaxi/garmin-gateway) läuft und beide Container hängen im gemeinsamen Docker-Netz `garmin-net` (einmalig `docker network create garmin-net`). Im Stack-Verzeichnis eine `.env` mit dem Gateway-Token anlegen:
+
+```dotenv
+GARMIN_GATEWAY_TOKEN=dasselbe-token-wie-im-gateway
+GARMIN_ACCOUNT=default
+```
+
+Dann starten:
 
 ```bash
 docker compose up -d --build
@@ -48,18 +55,16 @@ Auf der Unraid-Docker-Seite bekommt die Kachel über die Labels `net.unraid.dock
 
 ## Garmin Connect
 
-Für den Upload benutzt Tanita dieselbe Anmeldung wie der [garmin-renamer](https://github.com/schwaxi/garmin-renamer). Dessen Token-Verzeichnis wird in den Container gemountet:
-
-```yaml
-- /mnt/user/appdata/garmin-renamer/garmin-tokens:/garmin-tokens
-```
+Für den Upload und die Rückprüfung spricht Tanita mit dem [Garmin Gateway](https://github.com/schwaxi/garmin-gateway). Der Gateway hält die Garmin-Anmeldung (Tokens liegen dort, nicht mehr in Tanita) und schreibt die Körperdaten über `python-garminconnect`; Tanita selbst braucht nur die Gateway-Adresse und das Token.
 
 | Variable | Bedeutung | Standard |
 |---|---|---|
-| `GARMINTOKENS` | Verzeichnis mit `garmin_tokens.json` | `/garmin-tokens` |
+| `GARMIN_GATEWAY_URL` | Adresse des Gateways | `http://garmin-gateway:8080` |
+| `GARMIN_GATEWAY_TOKEN` | Bearer-Token des Gateways (Pflicht, dasselbe wie im Gateway) | – |
+| `GARMIN_ACCOUNT` | Konto im Gateway | `default` |
 | `GARMIN_SLOT` | Speicherplatz der Waage, der dem Garmin-Konto gehört | `1` |
 
-Im Dashboard zeigt die Zeile *Garmin Connect* den Anmeldestatus. In der Messliste erscheint bei bestätigten Messungen von Platz `GARMIN_SLOT` der Button **→ Garmin**; nach erfolgreichem Upload steht dort der Zeitpunkt. Ausreißer (`review`) und verworfene Messungen werden nicht hochgeladen.
+Im Dashboard zeigt die Zeile *Garmin Connect* den Anmeldestatus aus dem Gateway. In der Messliste erscheint bei bestätigten Messungen von Platz `GARMIN_SLOT` der Button **→ Garmin**; nach erfolgreichem Upload steht dort der Zeitpunkt. Ausreißer (`review`) und verworfene Messungen werden nicht hochgeladen.
 
 Nach dem Upload prüft Tanita zurück, ob Garmin die Messung wirklich führt (Abfrage des Tages sowie Vor- und Folgetag, weil Garmin Wiegungen mit Körperdaten nach UTC einordnet). Lehnt Garmin die Datei ab oder taucht die Messung nicht auf, bleibt der Eintrag ohne Haken und die Fehlermeldung nennt den Grund. Bei älteren Uploads lässt sich der Versand über **↻** neben dem Zeitpunkt wiederholen (nur nötig, wenn die Messung in Garmin fehlt – Garmin legt sonst einen zweiten Eintrag an).
 
@@ -83,7 +88,7 @@ Bei `muscle_mass` wird nicht Tanitas `mW` (gesamte Muskelmasse inkl. Rumpf/Organ
 
 Zum Vergleich mit Garmin: Garmin zeigt auf der Körperzusammensetzungs-Seite **Wochendurchschnitte** über alle Wiege-Einträge der Woche – stehen dort noch Einträge einer anderen Waage/App, mischen sich die Werte (`/api/garmin/weights` listet die Einträge taggenau).
 
-Klappt die Anmeldung nicht (abgelaufene Tokens), im garmin-renamer neu einloggen und in Tanita auf **Verbinden** klicken bzw. den Container neu starten.
+Klappt die Anmeldung nicht (abgelaufene Tokens), im garmin-renamer (oder direkt im Gateway) neu einloggen und in Tanita auf **Verbinden** klicken.
 
 ## Lokale Entwicklung
 
@@ -117,8 +122,8 @@ Invoke-WebRequest https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js -Ou
 | `GET` | `/api/state` | Personen und Messungen |
 | `PUT` | `/api/users/{slot}` | Name und Abweichungsgrenze einer Person setzen |
 | `POST` | `/api/measurements/{id}` | Messung bestätigen, verwerfen oder einer Person zuordnen |
-| `GET` | `/api/garmin` | Garmin-Anmeldestatus |
-| `POST` | `/api/garmin/connect` | Erneut mit den Tokens anmelden |
+| `GET` | `/api/garmin` | Garmin-Anmeldestatus (aus dem Gateway) |
+| `POST` | `/api/garmin/connect` | Anmeldestatus erneut beim Gateway abfragen |
 | `POST` | `/api/measurements/{id}/garmin` | Bestätigte Messung zu Garmin Connect hochladen (`?force=1` auch erneut) |
 | `GET` | `/api/garmin/weights?start=…&end=…` | Welche Wiege-Einträge Garmin im Zeitraum führt |
 | `GET` | `/` | Weboberfläche |

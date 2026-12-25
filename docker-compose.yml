@@ -12,11 +12,12 @@ services:
       - "8087:8000"
     volumes:
       - /mnt/user/appdata/tanita/data:/data
-      # Tokens vom garmin-renamer (gleiche Anmeldung bei Garmin Connect)
-      - /mnt/user/appdata/garmin-renamer/garmin-tokens:/garmin-tokens
     environment:
       - TZ=Europe/Berlin
-      - GARMINTOKENS=/garmin-tokens
+      # Garmin-Zugriff über den Garmin Gateway (gemeinsames Docker-Netz garmin-net)
+      - GARMIN_GATEWAY_URL=http://garmin-gateway:8080
+      - GARMIN_GATEWAY_TOKEN=${GARMIN_GATEWAY_TOKEN:?GARMIN_GATEWAY_TOKEN in .env setzen}
+      - GARMIN_ACCOUNT=${GARMIN_ACCOUNT:-default}
       - GARMIN_SLOT=1
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
@@ -24,3 +25,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    networks:
+      - garmin-net
+
+networks:
+  garmin-net:
+    external: true
