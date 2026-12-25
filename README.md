@@ -47,6 +47,10 @@ Für den Upload benutzt Tanita dieselbe Anmeldung wie der [garmin-renamer](https
 
 Im Dashboard zeigt die Zeile *Garmin Connect* den Anmeldestatus. In der Messliste erscheint bei bestätigten Messungen von Platz `GARMIN_SLOT` der Button **→ Garmin**; nach erfolgreichem Upload steht dort der Zeitpunkt. Ausreißer (`review`) und verworfene Messungen werden nicht hochgeladen.
 
+Nach dem Upload prüft Tanita zurück, ob Garmin die Messung wirklich führt (Abfrage des Tages sowie Vor- und Folgetag, weil Garmin Wiegungen mit Körperdaten nach UTC einordnet). Lehnt Garmin die Datei ab oder taucht die Messung nicht auf, bleibt der Eintrag ohne Haken und die Fehlermeldung nennt den Grund. Bei älteren Uploads lässt sich der Versand über **↻** neben dem Zeitpunkt wiederholen (nur nötig, wenn die Messung in Garmin fehlt – Garmin legt sonst einen zweiten Eintrag an).
+
+Hinweis zur Anzeige: Garmin Connect zeigt in der Gewichts-/Körperzusammensetzungs-Ansicht standardmäßig nur die letzten Tage bis Wochen. Ältere Messungen erscheinen erst, wenn der Zeitraum passend gewählt wird. Welche Einträge Garmin führt, zeigt `GET /api/garmin/weights?start=YYYY-MM-DD&end=YYYY-MM-DD`.
+
 Feldzuordnung Tanita → Garmin (`add_body_composition`):
 
 | Tanita | Garmin |
@@ -96,5 +100,6 @@ Invoke-WebRequest https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js -Ou
 | `POST` | `/api/measurements/{id}` | Messung bestätigen, verwerfen oder einer Person zuordnen |
 | `GET` | `/api/garmin` | Garmin-Anmeldestatus |
 | `POST` | `/api/garmin/connect` | Erneut mit den Tokens anmelden |
-| `POST` | `/api/measurements/{id}/garmin` | Bestätigte Messung zu Garmin Connect hochladen |
+| `POST` | `/api/measurements/{id}/garmin` | Bestätigte Messung zu Garmin Connect hochladen (`?force=1` auch erneut) |
+| `GET` | `/api/garmin/weights?start=…&end=…` | Welche Wiege-Einträge Garmin im Zeitraum führt |
 | `GET` | `/` | Weboberfläche |

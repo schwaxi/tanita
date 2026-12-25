@@ -1,6 +1,6 @@
 import json, os, re, sqlite3, threading
 from contextlib import asynccontextmanager, contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from statistics import median
 
 from fastapi import FastAPI, HTTPException, UploadFile
@@ -250,7 +250,7 @@ def body_composition(row):
 
 
 @app.post("/api/measurements/{mid}/garmin")
-def upload_garmin(mid: int):
+def upload_garmin(mid: int, force: bool = False):
     with db() as c:
         row = c.execute("SELECT * FROM m WHERE id=?", (mid,)).fetchone()
     if row is None:
@@ -259,17 +259,77 @@ def upload_garmin(mid: int):
         raise HTTPException(400, "Nur bestätigte Messungen werden zu Garmin hochgeladen.")
     if row["slot"] != GARMIN_SLOT:
         raise HTTPException(400, f"Garmin Connect ist Platz {GARMIN_SLOT} zugeordnet.")
-    if row["garmin"]:
+    if row["garmin"] and not force:
         raise HTTPException(400, f"Schon hochgeladen ({row['garmin']}).")
     g = garmin_connect()
     try:
-        g.add_body_composition(timestamp=row["ts"], **body_composition(row))
+        resp = g.add_body_composition(timestamp=row["ts"], **body_composition(row))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(502, f"Garmin-Upload fehlgeschlagen: {e}") from e
+    problems = garmin_import_problems(resp)
+    if problems:
+        raise HTTPException(502, "Garmin hat die Messung abgelehnt: " + "; ".join(problems))
+    if garmin_has_weigh_in(g, row["ts"], row["weight"]) is False:
+        raise HTTPException(502, f"Garmin meldet Erfolg, führt die Messung vom {row['ts'][:16]} aber nicht – "
+                                "bitte in Garmin Connect mit passendem Zeitraum prüfen.")
     stamp = datetime.now().isoformat(sep=" ", timespec="seconds")
     with db() as c:
         c.execute("UPDATE m SET garmin=? WHERE id=?", (stamp, mid))
     return {"ok": True, "garmin": stamp}
+
+
+def garmin_import_problems(resp):
+    """Fehlermeldungen aus Garmins FIT-Import-Antwort holen (leere Liste = angenommen)."""
+    imp = resp.get("detailedImportResult") if isinstance(resp, dict) else None
+    msgs = []
+    for f in (imp or {}).get("failures") or []:
+        found = []
+        for m in (f.get("messages") or []) if isinstance(f, dict) else []:
+            if isinstance(m, dict) and m.get("content"):
+                found.append(str(m["content"]))
+        msgs.extend(found or [str(f)[:200]])
+    return msgs
+
+
+def garmin_has_weigh_in(g, ts, weight):
+    """Steht die Messung bei Garmin? True/False, None wenn die Abfrage nicht möglich ist.
+
+    Garmin ordnet Wiegungen mit Körperdaten nach UTC ein, daher auch den Vortag und Folgetag abfragen.
+    """
+    base = datetime.fromisoformat(ts).date()
+    start, end = (base - timedelta(days=1)).isoformat(), (base + timedelta(days=1)).isoformat()
+    try:
+        data = g.get_body_composition(start, end)
+    except Exception:  # noqa: BLE001
+        return None
+    for e in (data or {}).get("dateWeightList") or []:
+        grams = e.get("weight")
+        if isinstance(grams, (int, float)) and abs(grams / 1000 - weight) <= 0.11:
+            return True
+    return False
+
+
+@app.get("/api/garmin/weights")
+def garmin_weights(start: str, end: str):
+    """Diagnose: welche Wiege-Einträge Garmin im Zeitraum führt (Datum als YYYY-MM-DD)."""
+    for v in (start, end):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            raise HTTPException(400, "Datum als YYYY-MM-DD angeben.")
+    g = garmin_connect()
+    try:
+        data = g.get_body_composition(start, end)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"Garmin-Abfrage fehlgeschlagen: {e}") from e
+    entries = []
+    for e in (data or {}).get("dateWeightList") or []:
+        entries.append({
+            "tag": e.get("calendarDate"),
+            "kg": round((e.get("weight") or 0) / 1000, 2),
+            "koerperfett": e.get("bodyFat"),
+            "bmi": e.get("bmi"),
+            "quelle": e.get("sourceType"),
+        })
+    return {"von": start, "bis": end, "anzahl": len(entries), "eintraege": entries}
 
 
 @app.get("/")
