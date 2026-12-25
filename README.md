@@ -75,10 +75,6 @@ Für die Diagramme muss `echarts.min.js` neben `app.py` liegen. Im Docker-Image 
 Invoke-WebRequest https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js -OutFile echarts.min.js
 ```
 
-## Ausreißerprüfung
-
-Jede neue Messung wird mit der **letzten bestätigten Messung derselben Person** verglichen (Gewicht, Körperfett, Muskelmasse). Weicht das Gewicht stärker als die personenspezifische Grenze ab (Standard 4 %), landet die Messung in der Prüfliste. Nach Pausen über 14 Tage wird die Grenze großzügiger (0,75 Prozentpunkte pro 30 Tage, max. +4). Passt die Messung deutlich besser zu einer anderen Person, wird diese als Vorschlag angezeigt.
-
 ## API
 
 | Methode | Pfad | Beschreibung |

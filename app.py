@@ -1,6 +1,7 @@
 import json, os, re, sqlite3, threading
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
+from statistics import median
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -110,14 +111,17 @@ def parse(text):
 
 
 def reference(c, slot, ts):
-    """Letzte bestätigte Messung vor diesem Zeitpunkt – Bezug für die Abweichung."""
-    row = c.execute("SELECT * FROM m WHERE slot=? AND status='ok' AND ts<? ORDER BY ts DESC LIMIT 1",
-                    (slot, ts)).fetchone()
-    if row is None:
+    """Median der letzten 5 bestätigten Messungen vor diesem Zeitpunkt."""
+    rows = c.execute("SELECT * FROM m WHERE slot=? AND status='ok' AND ts<? ORDER BY ts DESC LIMIT 5",
+                     (slot, ts)).fetchall()
+    if not rows:
         return None
-    d = json.loads(row["data"])
-    days = (datetime.fromisoformat(ts) - datetime.fromisoformat(row["ts"])).days
-    return {"w": row["weight"], "fat": d.get("FW", 0), "muscle": d.get("mW", 0), "days": days}
+    data = [json.loads(r["data"]) for r in rows]
+    days = (datetime.fromisoformat(ts) - datetime.fromisoformat(rows[0]["ts"])).days
+    return {"w": median(r["weight"] for r in rows),
+            "fat": median(d.get("FW", 0) for d in data),
+            "muscle": median(d.get("mW", 0) for d in data),
+            "days": days}
 
 
 def compare(row, ref, threshold):
@@ -149,7 +153,7 @@ def evaluate(c):
             better = best is not None and score > 1.5 and best[0] < score / 2
             if dev > limit or better:
                 status = "review"
-                reason = f"{dev:.1f} % Abweichung zur letzten Messung ({own['w']:.1f} kg)"
+                reason = f"{dev:.1f} % Abweichung von {own['w']:.1f} kg"
                 suggest = best[1] if best and best[0] < score else None
         c.execute("UPDATE m SET status=?, reason=?, suggest=? WHERE id=?",
                   (status, reason, suggest, row["id"]))
